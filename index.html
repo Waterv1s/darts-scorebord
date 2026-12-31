@@ -28,7 +28,41 @@
 const $=id=>document.getElementById(id);const defaults={name:'Speler 1',outRule:'double',bestOf:5,sets:1,botAvgTarget:60,botVariation:'medium',botVoice:'on',voiceMode:'both',confirmMode:'never',voiceLang:'auto'};let cfg={...defaults,...JSON.parse(localStorage.getItem('ds_cfg')||'{}'),confirmMode:'never'};let game={human:501,bot:501,humanDarts:0,botDarts:0,humanPoints:0,botPoints:0,humanLegs:0,botLegs:0,setsHuman:0,setsBot:0,leg:1,turn:'human',history:[],finished:false};let stats=JSON.parse(localStorage.getItem('ds_stats')||'[]');let pendingScore=null;let recognition=null;let autoListening=false;let voiceState='score';let recognitionActive=false;let voiceRestartTimer=null;let voicePrompting=false;let voiceSession=false;let lastVoiceResultAt=0;let lastSpokenPrompt='';
 
 function dartLabel(value){if(value===50)return 'Bull';if(value===25)return '25';if(value%3===0&&value>=3&&value<=60)return 'T'+(value/3);if(value%2===0&&value>=2&&value<=40)return 'D'+(value/2);return 'S'+value}
-function checkoutRoutes(total){if(total<2||total>170)return [];let scoring=[];for(let n=1;n<=20;n++){scoring.push({v:n,l:'S'+n});scoring.push({v:n*2,l:'D'+n});scoring.push({v:n*3,l:'T'+n})}scoring.push({v:25,l:'25'},{v:50,l:'Bull'});let finishes=scoring.filter(x=>x.v===50||(x.l.startsWith('D')));let routes=[];for(let a of scoring){if(a.v===total&&finishes.some(f=>f.v===a.v))routes.push([a.l]);for(let b of scoring){if(a.v+b.v===total&&finishes.some(f=>f.v===b.v))routes.push([a.l,b.l]);for(let f of finishes){if(a.v+b.v+f.v===total)routes.push([a.l,b.l,f.l])}}}let seen=new Set();routes=routes.filter(r=>{let k=r.join(' · ');if(seen.has(k))return false;seen.add(k);return true});routes.sort((a,b)=>{const aD16=a[a.length-1]==='D16'?1:0;const bD16=b[b.length-1]==='D16'?1:0;if(aD16!==bD16)return bD16-aD16;let score=r=>r.reduce((n,x)=>n+(x[0]==='T'?3:x[0]==='D'?2:1),0);return score(b)-score(a)||a.length-b.length});let result=routes.slice(0,3);if(total===150&&!result.some(r=>r.join(',')==='T20,D20,Bull'))result[2]=['T20','D20','Bull'];return result}
+function checkoutRoutes(total){
+  if(total<2||total>170)return [];
+  // Standard double-out routes: primary recommendations follow published checkout charts.
+  const chart={
+    170:['T20','T20','Bull'],167:['T20','T19','Bull'],164:['T20','T18','Bull'],161:['T20','T17','Bull'],
+    160:['T20','T20','D20'],158:['T20','T20','D19'],157:['T20','T19','D20'],156:['T20','T20','D18'],155:['T20','T19','D19'],154:['T20','T18','D20'],153:['T20','T19','D18'],152:['T20','T20','D16'],151:['T20','T17','D20'],150:['T20','T18','D18'],149:['T20','T19','D16'],148:['T20','T20','D14'],147:['T20','T17','D18'],146:['T20','T18','D16'],145:['T20','T15','D20'],144:['T20','T20','D12'],143:['T20','T17','D16'],142:['T20','T14','D20'],141:['T20','T19','D12'],140:['T20','T20','D10'],139:['T19','T14','D20'],138:['T20','T18','D12'],137:['T20','T19','D10'],136:['T20','T20','D8'],135:['T20','T17','D12'],134:['T20','T14','D16'],133:['T20','T19','D8'],132:['T20','T16','D12'],131:['T20','T13','D16'],130:['T20','T18','D8'],129:['T19','T16','D12'],128:['T18','T14','D16'],127:['T20','T17','D8'],126:['T19','T19','D6'],125:['25','T20','D20'],124:['T20','T16','D8'],123:['T19','T16','D9'],122:['T18','T20','D4'],121:['T17','T20','D5'],120:['T20','20','D20'],119:['T19','T12','D13'],118:['T20','18','D20'],117:['T20','17','D20'],116:['T20','16','D20'],115:['T20','15','D20'],114:['T20','14','D20'],113:['T20','13','D20'],112:['T20','12','D20'],111:['T20','11','D20'],110:['T20','Bull'],109:['T20','9','D20'],108:['T20','16','D16'],107:['T19','Bull'],106:['T20','10','D18'],105:['T20','13','D16'],104:['T18','Bull'],103:['T19','6','D20'],102:['T20','10','D16'],101:['T17','Bull'],100:['T20','D20'],99:['T19','10','D16'],98:['T20','D19'],97:['T19','D20'],96:['T20','D18'],95:['T19','D19'],94:['T18','D20'],93:['T19','D18'],92:['T20','D16'],91:['T17','D20'],90:['T20','D15'],89:['T19','D16'],88:['T16','D20'],87:['T17','D18'],86:['T18','D16'],85:['T15','D20'],84:['T20','D12'],83:['T17','D16'],82:['T14','D20'],81:['T19','D12'],80:['T20','D10'],79:['T19','D11'],78:['T18','D12'],77:['T19','D10'],76:['T20','D8'],75:['T17','D12'],74:['T14','D16'],73:['T19','D8'],72:['T16','D12'],71:['T13','D16'],70:['T10','D20'],69:['T15','D12'],68:['T20','D4'],67:['T17','D8'],66:['T10','D18'],65:['T19','D4'],64:['T16','D8'],63:['T13','D12'],62:['T10','D16'],61:['T15','D8'],60:['20','D20']
+  };
+  const values=[];
+  for(let n=1;n<=20;n++)values.push({v:n,l:'S'+n},{v:n*2,l:'D'+n},{v:n*3,l:'T'+n});
+  values.push({v:25,l:'25'},{v:50,l:'Bull'});
+  const doubles=values.filter(x=>x.l[0]==='D'||x.l==='Bull');
+  const routes=[];
+  for(const a of values){
+    if(a.v===total&&doubles.some(d=>d.v===a.v))routes.push([a.l]);
+    for(const f of doubles)if(a.v+f.v===total)routes.push([a.l,f.l]);
+    for(const b of values)for(const f of doubles)if(a.v+b.v+f.v===total)routes.push([a.l,b.l,f.l]);
+  }
+  const unique=[...new Map(routes.filter(r=>r.filter(x=>x==='Bull').length<=1).map(r=>[r.join('|'),r])).values()];
+  const primary=chart[total];
+  // Prefer sensible high-value setup darts, then established finishing doubles;
+  // never force D16 when another checkout is the standard recommendation.
+  const doubleOrder=[20,16,18,12,10,8,4,2,1,19,17,15,14,13,11,9,7,6,5,3];
+  const dRank=l=>l==='Bull'?21:l[0]==='D'?doubleOrder.indexOf(Number(l.slice(1))):99;
+  const rank=r=>{
+    const last=r[r.length-1];
+    const setup=r.slice(0,-1);
+    const setupPoints=setup.reduce((a,l)=>a+(l[0]==='T'?3:l==='Bull'?50:l==='25'?25:l[0]==='D'?2*Number(l.slice(1)):Number(l.slice(1))),0);
+    const preferredSetup=setup.map(l=>l==='T20'?0:l==='T19'?1:l==='T18'?2:l==='T17'?3:4).reduce((a,b)=>a+b,0);
+    return [r.length,dRank(last),-preferredSetup,-setupPoints,r.join(' ')];
+  };
+  unique.sort((a,b)=>{const x=rank(a),y=rank(b);for(let i=0;i<x.length;i++){if(x[i]<y[i])return -1;if(x[i]>y[i])return 1}return 0});
+  let ordered=unique;
+  if(primary){ordered=[primary,...unique.filter(r=>r.join('|')!==primary.join('|'))]}
+  return ordered.slice(0,3);
+}
 function renderCheckout(id,total){let el=$(id);if(!el)return;let routes=cfg.outRule==='straight'?straightRoutes(total):checkoutRoutes(total);if(!routes.length){el.innerHTML='<span class="checkout-none">'+(total>170?'Geen finish mogelijk':'Geen checkoutroute beschikbaar')+'</span>';return}el.innerHTML='<span class="checkout-title">CHECKOUT · '+total+'</span>'+routes.map(r=>'<span class="checkout-route">'+r.join('  →  ')+'</span>').join('')}
 function straightRoutes(total){if(total<1||total>180)return [];let vals=[];for(let n=1;n<=20;n++)vals.push({v:n,l:'S'+n},{v:n*2,l:'D'+n},{v:n*3,l:'T'+n});vals.push({v:25,l:'25'},{v:50,l:'Bull'});let out=[];for(let a of vals){if(a.v===total)out.push([a.l]);for(let b of vals){if(a.v+b.v===total)out.push([a.l,b.l]);for(let c of vals)if(a.v+b.v+c.v===total)out.push([a.l,b.l,c.l])}}return out.slice(0,3)}
 function save(){localStorage.setItem('ds_cfg',JSON.stringify(cfg));localStorage.setItem('ds_stats',JSON.stringify(stats))}function avg(points,darts){return darts?((points/darts)*3).toFixed(1):'0.0'}function render(){ $('humanNameLabel').textContent=cfg.name.toUpperCase();$('humanScore').textContent=game.human;$('botScore').textContent=game.bot;renderCheckout('humanCheckout',game.human);renderCheckout('botCheckout',game.bot);$('humanAvg').textContent=avg(game.humanPoints,game.humanDarts);$('botAvg').textContent=avg(game.botPoints,game.botDarts);$('humanLegs').textContent=game.humanLegs;$('botLegs').textContent=game.botLegs;$('turnLabel').textContent=game.turn==='human'?'JOUW BEURT':'BOT AAN ZET';$('humanCard').classList.toggle('active',game.turn==='human');$('botCard').classList.toggle('active',game.turn==='bot');$('legLabel').textContent=`Leg ${game.leg} · Best of ${cfg.bestOf}`;$('matchSetLabel').textContent=`Sets: ${game.setsHuman}–${game.setsBot}`;$('botLevelLabel').textContent=`Botdoel: ${cfg.botAvgTarget} gemiddeld`;$('last').textContent=game.history.length?`Laatste beurt: ${game.history[0].score}`:'Nog geen beurten';$('history').innerHTML=game.history.length?game.history.slice(0,12).map(x=>`<div class="historyrow"><span>${x.who==='human'?esc(cfg.name):'AI Bot'}</span><b>${x.score}</b><span class="mini">${x.note||''}</span></div>`).join(''):'Nog geen scores geregistreerd.';renderStats()}
