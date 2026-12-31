@@ -219,7 +219,21 @@ $('startConfiguredMatch').onclick=()=>{
 
 $('homePlayers').onclick=()=>document.querySelector('[data-tab="players"]').click();
 $('homeStats').onclick=()=>document.querySelector('[data-tab="stats"]').click();
-$('winnerNewGame').onclick=()=>{$('matchWinnerModal').classList.add('hidden');fillSetupPlayers();showView('setup')};
-$('winnerMainMenu').onclick=()=>{$('matchWinnerModal').classList.add('hidden');showView('home')};
+function closeFinishedMatch(){
+  stopVoice();
+  $('matchWinnerModal').classList.add('hidden');
+  $('finishModal').classList.add('hidden');
+  $('bullModal').classList.add('hidden');
+  pendingScore=null;
+  pendingWho=null;
+  game={human:Number(cfg.gameType||501),bot:Number(cfg.gameType||501),humanDarts:0,botDarts:0,humanPoints:0,botPoints:0,humanLegs:0,botLegs:0,setsHuman:0,setsBot:0,leg:0,firstStarter:'human',turn:'human',history:[],finished:true};
+  $('entry').value='';
+  resetBotDarts();
+  resetDartEntry();
+  render();
+  setStatus('Wedstrijd afgesloten. Je kunt een nieuwe wedstrijd instellen.');
+}
+$('winnerNewGame').onclick=()=>{closeFinishedMatch();game.finished=false;fillSetupPlayers();showView('setup')};
+$('winnerMainMenu').onclick=()=>{closeFinishedMatch();showView('home')};
 loadSettings();render();resetDartEntry();renderPlayers();renderHome();if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script></body></html>
